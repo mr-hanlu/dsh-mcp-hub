@@ -8,20 +8,20 @@
 
 > 把散落在各个 AI 客户端里的 MCP 配置，收进 DSH 的一个页面：扫描导入、逐项验证、启停排障，密钥统一交给 DSH 凭证服务保管。
 
-[![CI](https://github.com/mr-hanlu/dsh-mcp-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/mr-hanlu/dsh-mcp-hub/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mr-hanlu/dsh-mcp-hub)](https://github.com/mr-hanlu/dsh-mcp-hub/releases) [![DSH](https://img.shields.io/badge/DSH-0.2.x-4f46e5)](https://github.com/deepseek-ai/deepseek-harness) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/mr-hanlu/dsh-mcp-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/mr-hanlu/dsh-mcp-hub/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mr-hanlu/dsh-mcp-hub)](https://github.com/mr-hanlu/dsh-mcp-hub/releases) [![DSH](https://img.shields.io/badge/DSH-0.3.x-4f46e5)](https://github.com/deepseek-ai/deepseek-harness) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ![MCP Hub 服务列表](assets/screenshots/servers.png)
 
 DSH MCP Hub 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的设置页插件。它不替代官方 MCP Manager，而是在它之上提供一个更好用的管理面板：你能看到每个服务的真实连接状态、工具清单和失败原因，也能把 Claude Code、Codex、Cursor、Windsurf 等客户端里已经配好的服务一次性搬过来。
 
-当前版本 **0.2.x**，面向 DSH **0.2.x**（0.2.2 起）。
+当前版本 **0.3.x**，面向 DSH **0.3.x**。
 
 ## 为什么需要它
 
 MCP 配置通常藏在十几个 JSON / TOML 文件里，改一个命令要翻目录，密钥以明文散落，服务连不上时只能看日志猜。MCP Hub 把这件事收敛成三步：
 
 1. **导入**——自动发现本机已知客户端的配置，或直接粘贴 JSON；
-2. **验证**——用官方 `probeServer` 真正握手、拉工具列表，通过才允许保存；
+2. **验证**——用官方 `mcpClientHost.probe` 真正握手、拉工具列表，通过才允许保存；
 3. **托管**——密钥写入 DSH 凭证服务，配置里只留引用；之后在页面里启停、复诊、看诊断。
 
 ## 功能
@@ -42,7 +42,7 @@ MCP 配置通常藏在十几个 JSON / TOML 文件里，改一个命令要翻目
 
 ### 系统要求
 
-- DSH **0.2.2 及以上**（只覆盖 0.2.x；`engines.dsh` 为 `>=0.2.2-0 <0.3.0-0`）；
+- DSH **0.3.0 及以上**（只覆盖 0.3.x；`engines.dsh` 为 `>=0.3.0-0 <0.4.0-0`）；
 - 只支持 `stdio` 与 `streamable-http`，`sse` 明确不支持。
 
 安装不需要 Node 或 npm；只有从源码运行、构建和测试时才需要。
@@ -102,7 +102,7 @@ dsh plugin --profile hub-dev add "$PWD"
 
 ## 兼容性
 
-- `package.json` 的 `engines.dsh`（`>=0.2.2-0 <0.3.0-0`）是唯一判据，不满足时 DSH 拒绝加载并列出未满足项。
+- `package.json` 的 `engines.dsh`（`>=0.3.0-0 <0.4.0-0`）是唯一判据，不满足时 DSH 拒绝加载并列出未满足项。
 - 官方 `@deepseek-ai/*` 包声明为 `peerDependencies`，`devDependencies` 只供本地构建；**link 安装**会优先用仓库的 dev 副本，只有 tarball / 市场安装才真正使用宿主副本。判断宿主兼容性请以 Release 安装为准。
 - 确需跨版本范围验证时，使用官方版本豁免（`dsh plugin allow-version`，升级后需重新授权）。
 

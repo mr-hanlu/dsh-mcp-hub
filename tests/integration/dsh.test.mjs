@@ -19,8 +19,8 @@ try {
 } catch { /* 官方包不一定导出 package.json；读不到就交给下面的 import 报缺包 */ }
 if (dshVersion) {
   const [major, minor, patch] = dshVersion.split(/[.-]/);
-  if (major !== '0' || minor !== '2' || Number(patch) < 2) {
-    throw new Error(`DSH_TEST_MODULES 指向的官方 DSH 版本是 ${dshVersion}；本插件兼容 0.2.2–0.2.x（engines.dsh >=0.2.2-0 <0.3.0-0），请按 README「真实集成测试」重装对应版本。`);
+  if (major !== '0' || minor !== '3') {
+    throw new Error(`DSH_TEST_MODULES 指向的官方 DSH 版本是 ${dshVersion}；本插件兼容 0.3.x（engines.dsh >=0.3.0-0 <0.4.0-0），请重装对应版本。`);
   }
 }
 const { Context } = await load('@deepseek-ai/cordis');
@@ -64,6 +64,15 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:req.id,result})+'\\n');});
     await ctx.plugin(Settings);
     await mountRootInclude(ctx,join(dir,'cordis.yml'),readProfilePatches('test',profile));
     await ctx.loader.await();
+    // 0.3.0 起协议探测/挂载由 mcpClientHost 服务提供（顶层 probeServer 已移除）。
+    // 若 manager 未自带该服务，则显式挂载官方客户端插件；cordis 的 inject 是响应式的，
+    // 服务就绪后 manager 与 Hub 会自动激活。首次对真实 0.3.0 模块运行时请确认此挂载形状。
+    let hasHost; try { hasHost = Boolean(ctx.get('mcpClientHost')); } catch { hasHost = Boolean(ctx.mcpClientHost); }
+    if (!hasHost) {
+      const { default: McpClient } = await load('@deepseek-ai/dsh-mcp-client');
+      await ctx.plugin(McpClient);
+      await ctx.loader.await();
+    }
     // 真实 profile 里没有挂载 credentials 提供方，这里保留旧的「写入当前值」模式来覆盖连接与工具注册。
     const service=await new HubService(ctx,{home,env:{...process.env,HUB_TEST_TOKEN:'integration-value'},metaPath:join(home,'sources.json'),waitMs:10000,referenceStorage:'value'}).init();
     const before=await service.list();
@@ -71,7 +80,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:req.id,result})+'\\n');});
     assert.equal(tested.ok,true,JSON.stringify(tested));
     assert.equal((await service.list()).revision,before.revision);
     assert.equal((await service.list()).servers.length,0);
-    assert.equal(ctx.tools.schemas().filter(tool=>tool.name.startsWith('mcp__hubtest__')).length,0);
+    assert.equal(ctx.tools.getAll().filter(tool=>tool.name.startsWith('mcp__hubtest__')).length,0);
     const added=await service.mutate({action:'save',name:'hubtest',revision:before.revision,entry:{transport:'stdio',command:process.execPath,args:[server],cwd:home,env:{HUB_TEST_TOKEN:'${env:HUB_TEST_TOKEN}'}}});
     assert.equal(added.ok,true,JSON.stringify(added));
     const listing=await service.list();
@@ -87,7 +96,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:req.id,result})+'\\n');});
     const until=Date.now()+5000;
     while(Date.now()<until && ctx.mcpManager.list()[0]?.status.state!=='disabled')await new Promise(resolve=>setTimeout(resolve,25));
     assert.equal(ctx.mcpManager.list()[0].status.state,'disabled');
-    assert.equal(ctx.tools.schemas().filter(tool=>tool.name.startsWith('mcp__hubtest__')).length,0);
+    assert.equal(ctx.tools.getAll().filter(tool=>tool.name.startsWith('mcp__hubtest__')).length,0);
     const disabled=await service.list();
     const edited=await service.mutate({action:'save',name:'hubtest',originalName:'hubtest',revision:disabled.revision,entry:disabled.servers[0].entry});
     assert.equal(edited.draft,true);

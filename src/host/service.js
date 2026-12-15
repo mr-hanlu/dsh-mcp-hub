@@ -20,10 +20,11 @@ const REASON_TEXT = {
   'reconnect-disabled': '重连已关闭，连接中断后不再恢复',
   'unclosed-generation': '上次连接未确认关闭，已阻止替换',
 };
-const STATUS_WITH_ERROR = ['failed', 'reconnecting', 'waiting-credentials'];
+const STATUS_WITH_ERROR = ['failed', 'reconnecting', 'waiting-credentials', 'waiting-authorization'];
 /**
- * 认证类失败的识别口径：DSH 的 MCP 客户端没有 needs-auth 状态，只把原因写进
- * `lastError`；这里按文本归类，认不出时保留原文，绝不假装是别的原因。
+ * 认证类失败的识别口径：waiting-authorization 状态按结构化原因直接归类；其余状态
+ * （failed/reconnecting）的 401/403 只写进 `lastError`，这里按文本归类，认不出时
+ * 保留原文，绝不假装是别的原因。
  */
 const AUTH_FAILURE = /(?:^|\D)(?:401|403|unauthori[sz]ed|invalid[_ -]?token|authenticat)/i;
 // 这些错误重试多少次也不会变：端口被禁用/地址不合法、域名不存在。客户端却会把它当
@@ -471,9 +472,15 @@ export class HubService {
     if (!form) fail('SERVICE_UNAVAILABLE', '未找到官方 MCP Manager 的可写配置，请先启用 DSH MCP Manager');
     return form;
   }
-  /** Every visible tool schema, read once per request: `schemas()` deep-clones each tool. */
+  /** Every visible tool definition, read once per request. `getAll()` may repeat a name; dedupe. */
   toolSchemas() {
-    try { return this.ctx.tools.schemas(); }
+    try {
+      const seen = new Set();
+      return this.ctx.tools.getAll().filter(tool => {
+        if (!tool || typeof tool.name !== 'string' || seen.has(tool.name)) return false;
+        seen.add(tool.name); return true;
+      });
+    }
     catch (error) { this.ctx.logger?.warn?.('MCP Hub 无法读取工具列表', error); return []; }
   }
   toolsFrom(schemas, name) {
@@ -1181,7 +1188,7 @@ export class HubService {
   }
   /**
    * One timer for all pending verifications. A timer per record multiplied the
-   * `tools.schemas()` deep clone by the batch size; one tick reads the runtime and
+   * `tools.getAll()` read by the batch size; one tick reads the runtime and
    * tool list once and evaluates every record against that snapshot.
    */
   ensureVerificationTicker() {
@@ -1235,17 +1242,17 @@ export class HubService {
       if (current && current.enabled !== false) { record.detail = '正在等待服务启动…'; return; }
       return this.finishVerification(record, 'cancelled', '服务已停用，验证结束');
     }
-    if (status?.state === 'failed' || status?.state === 'waiting-credentials') {
+    if (status?.state === 'failed' || status?.state === 'waiting-credentials' || status?.state === 'waiting-authorization') {
       if (!this.stillExpected(name, record.expected)) return this.finishVerification(record, 'failed', '验证期间配置已被修改，请刷新后查看最新状态');
       if (status.state === 'waiting-credentials') return this.finishVerification(record, 'failed', '缺少 DSH 凭证，请补全后重新验证');
       const reason = this.safeError(diagnostic(status), record.expected);
-      if (AUTH_FAILURE.test(reason)) {
+      if (status.state === 'waiting-authorization' || AUTH_FAILURE.test(reason)) {
         this.markOAuthNeedsAuth(name, '需要认证：' + reason);
         return this.finishVerification(record, 'failed', '需要认证：' + reason);
       }
       return this.finishVerification(record, 'failed', reason);
     }
-    // 客户端没有 needs-auth 状态：401/403 只出现在 lastError 文本里，而它会让实例一直重连到
+    // reconnecting 状态的 401/403 只出现在 lastError 文本里，而它会让实例一直重连到
     // 验证预算耗尽。识别到认证失败就立刻结算，不必让用户等 45 秒才知道是凭证问题。
     if (status?.state === 'reconnecting') {
       const reason = this.safeError(diagnostic(status), record.expected);

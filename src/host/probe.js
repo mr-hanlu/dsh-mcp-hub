@@ -1,4 +1,3 @@
-import { probeServer } from '@deepseek-ai/dsh-mcp-client';
 import { preflight, redact, resolveReferences } from './config.js';
 
 function safeMessage(error, entry) {
@@ -36,8 +35,17 @@ export async function testConnection(ctx, name, input, options = {}) {
     closeTimeoutMs: entry.closeTimeoutMs ?? 2000,
   };
   const checks = [...checked.checks];
+  // DSH 0.3.0 起协议探测由 mcpClientHost 服务提供（顶层 probeServer 已移除）。
+  // 该服务用自身上下文的凭证服务解析 ${credential:…}，与正式连接同源。
+  let host;
+  try { host = typeof ctx.get === 'function' ? ctx.get('mcpClientHost') : ctx.mcpClientHost; } catch { host = undefined; }
+  const probe = options.probe ?? (host && typeof host.probe === 'function' ? (cfg, opts) => host.probe(cfg, opts) : null);
+  if (!probe) {
+    checks.push({ label: 'MCP 连接', ok: false, detail: 'DSH 未提供 MCP 探测服务（mcpClientHost），请确认 MCP 客户端插件已启用且 DSH 版本兼容' });
+    return { ok: false, connectionOk: false, capability: 'skipped', cleanupOk: false, checks, variables: checked.variables };
+  }
   try {
-    const result = await (options.probe ?? probeServer)(ctx, config, { timeoutMs: options.timeoutMs ?? config.startupTimeoutMs, signal: options.signal });
+    const result = await probe(config, { timeoutMs: options.timeoutMs ?? config.startupTimeoutMs, signal: options.signal });
     const connectionOk = result.ok === true || result.stage === 'list';
     const capability = result.ok ? 'ok' : result.stage === 'list' ? 'failed' : 'skipped';
     const cleaned = result.closeConfirmed === true && !result.cleanupError;

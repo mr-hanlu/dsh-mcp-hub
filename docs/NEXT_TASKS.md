@@ -1,8 +1,8 @@
 # 后续任务
 
-更新日期：2026-11-20（Asia/Shanghai），**修订 r13**：0.2.0 已发布并被插件市场收录；OAuth 的 401 检测已收尾（认证失败自动把行标记为待授权并保持可重试，单测 161 项）。r12：OAuth 完成并准备 0.2.0 发布（发布产物改放仓库 `release/`，已忽略）。r11 修订内容为：完成 OAuth 协议核心——PRM / AS 发现、动态客户端注册、PKCE S256、本机回调、grant 记录、`${credential:…}` 引用与自动重连、临近过期刷新、删除清理；新增 `test:oauth`（8 步）与 `tests/oauth.test.mjs`（11 项），单测 159 项；编辑页增加认证方式，列表增加「授权」入口。r10 已收尾 P0（Windows 跨平台断言、永久性连接错误快速结算、`test:registry`）。
+更新日期：2026-12-15（Asia/Shanghai），**修订 r14**：升级适配 DSH 0.3.0——连接探针改用宿主 `mcpClientHost.probe` 服务（不再 import 已移除的 `probeServer`）、工具枚举改 `tools.getAll()` 并去重、补 `waiting-authorization` 待授权状态；版本升 **0.3.0**，`engines.dsh`/peer 升 `>=0.3.0-0 <0.4.0-0`，单测 164 项、`test:e2e` 38 步在 DSH 0.3.0-rc.2 重跑全绿。r13：0.2.0 已发布并被插件市场收录；OAuth 的 401 检测已收尾（认证失败自动把行标记为待授权并保持可重试，单测 161 项）。r12：OAuth 完成并准备 0.2.0 发布（发布产物改放仓库 `release/`，已忽略）。r11 修订内容为：完成 OAuth 协议核心——PRM / AS 发现、动态客户端注册、PKCE S256、本机回调、grant 记录、`${credential:…}` 引用与自动重连、临近过期刷新、删除清理；新增 `test:oauth`（8 步）与 `tests/oauth.test.mjs`（11 项），单测 159 项；编辑页增加认证方式，列表增加「授权」入口。r10 已收尾 P0（Windows 跨平台断言、永久性连接错误快速结算、`test:registry`）。
 
-当前基线：**0.2.0**，DSH 0.2.2-rc.5；单测 161 项、`test:e2e` 38 步、`test:registry` 7 步、`test:oauth` 8 步、`test:ui` 23 步、`test:simulated` 16 步、`test:layout` 4 图、打包清单 28 个文件。本文是后续工作清单，不代表这些问题均已复现为故障。源码现状和验证记录见 [开发进度](DEVELOPMENT_PROGRESS.md)；认证能力与分阶段计划见 [开发计划](DEVELOPMENT_PLAN_2026-11-17.md)；安装步骤见 [README](../README.md#安装)。
+当前基线：**0.3.0**，DSH 0.3.0-rc.2；单测 164 项、`test:e2e` 38 步、`test:registry` 7 步、`test:oauth` 8 步、`test:ui` 23 步、`test:simulated` 16 步、`test:layout` 4 图、打包清单 28 个文件。本文是后续工作清单，不代表这些问题均已复现为故障。源码现状和验证记录见 [开发进度](DEVELOPMENT_PROGRESS.md)；认证能力与分阶段计划见 [开发计划](DEVELOPMENT_PLAN_2026-11-17.md)；安装步骤见 [README](../README.md#安装)。
 
 ## P0：优先完成真实接入验收与边界处理
 
@@ -134,9 +134,9 @@
 ### 打包与版本边界
 
 - [x] 官方 `@deepseek-ai/*` 包移出 `dependencies`，改为 peer + dev；补 `engines.dsh` 声明兼容范围。
-- [x] 集成测试不再硬编码 `0.2.2-rc.3`（2026-11-19）：缺 `DSH_TEST_MODULES` 时只指向 README；能从 `@deepseek-ai/dsh-app-boot` 读出版本时，按 `engines.dsh >=0.2.2-0 <0.3.0-0` 校验，不符直接报出实际版本。README 安装示例同步到已验证的 `0.2.2-rc.5`。
+- [x] 集成测试不再硬编码版本（2026-11-19；2026-12-15 随 0.3.0 升级更新）：缺 `DSH_TEST_MODULES` 时只指向 README；能从 `@deepseek-ai/dsh-app-boot` 读出版本时，按 `engines.dsh`（现 `>=0.3.0-0 <0.4.0-0`）校验，不符直接报出实际版本。README 安装示例同步到已验证版本（现 `0.3.0-rc.2`）。
 - [x] 打包后核对 `files` 白名单（2026-11-19）：`npm run test:tarball` 实际 `npm pack` 后装进全新临时 profile，核对打包清单（2026-11-20 为 28 个文件）、`lib/client.js` 与宿主入口在包内、插件层加载、接口可用。
-- [ ] `devDependencies` 里的 `@deepseek-ai/dsh-mcp-client` 仍锁 `0.2.2-rc.3`：`rc.5` 的客户端要求整套 `@deepseek-ai/dsh-llm@0.2.2-rc.5` 等 peer，直接升级会 `ERESOLVE`。link 安装时 `probeServer` 因此来自 rc.3 副本；要么和宿主包一起升级并重跑全部 e2e，要么在文档里明确 link 验收实际用的是 rc.3 客户端（tarball 验收用的是宿主副本）。
+- [x] `devDependencies` 的 `@deepseek-ai/dsh-mcp-client` 版本漂移与「第二份副本」问题（2026-12-15 随 0.3.0 升级解决）：DSH 0.3.0 移除了 `probeServer` 导出，`src/host/probe.js` 改为从上下文解析宿主 `mcpClientHost` 服务并调用 `host.probe(config, options)`，不再 import 插件自带的客户端副本——探针行为始终与宿主一致，第二份拷贝问题随之消失。devDep 升 `0.3.0`，`engines.dsh`/peer 升 `>=0.3.0-0 <0.4.0-0`；`test:e2e` 在 DSH 0.3.0-rc.2 重跑全绿（stdio / npx 慢启动 / HTTP / 凭证 / 401 结算均通过）。
 
 ### 工具权限与调用测试
 

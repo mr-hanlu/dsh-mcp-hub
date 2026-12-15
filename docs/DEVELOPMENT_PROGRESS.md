@@ -1,16 +1,27 @@
 # 开发进度
 
-更新日期：2026-11-19（Asia/Shanghai）
+更新日期：2026-12-15（Asia/Shanghai）
 
-> 收工状态：单测 161 项、`check`、`build`、`test:e2e`（stdio + 启动/重连边界 + HTTP + 凭证 + 删除后同名重加 + 宿主重启恢复 + 删除后重新导入 / 外部配置变更 / 并发保存 / 验证中关闭 / 卸载 + 非法端点快速失败，38 步）、`test:registry`（本地假 Registry 的分页 / 详情 / 失败边界，7 步）、`test:oauth`（本地假授权服务器的授权 / 刷新 / 重启 / 清理，8 步）、`test:simulated`（假 HOME + 九种客户端写法 + 各种密钥）、`test:ui`（页面主流程，23 步）、`test:layout`（浅色/深色/窄窗口）、`test:tarball`、`test:remote`（DeepWiki）、`test:real-sources`（本机真实 Codex / Claude Code 文件）全部通过；桌面实例已 link 安装并完成两轮验收，人工项已确认。CI 基础流水线与端到端作业已接入，`checks` 的 Windows runner 已真机跑绿并改为阻塞；启停后的验证结论已能刷新；密钥已统一写入 DSH 凭证服务，配置只保留引用；远程服务已支持 OAuth 登录（发现、DCR、PKCE、刷新）；删除后清理期的同名重加不再误报重名；页面剩余分支（表单补全变量、重命名引用行、失败后重测）已补齐；来源兼容矩阵用真实 Claude Code / Codex 样本建立；模拟来源功能验收覆盖了本机没装的客户端；桌面人工项整理成清单。下一步是清单里的桌面验收与其余来源的真实文件，见 [后续任务](NEXT_TASKS.md#下一次开发的建议顺序)。
+> 收工状态：单测 164 项、`check`、`build`、`test:e2e`（stdio + 启动/重连边界 + HTTP + 凭证 + 删除后同名重加 + 宿主重启恢复 + 删除后重新导入 / 外部配置变更 / 并发保存 / 验证中关闭 / 卸载 + 非法端点快速失败，38 步）、`test:registry`（本地假 Registry 的分页 / 详情 / 失败边界，7 步）、`test:oauth`（本地假授权服务器的授权 / 刷新 / 重启 / 清理，8 步）、`test:simulated`（假 HOME + 九种客户端写法 + 各种密钥）、`test:ui`（页面主流程，23 步）、`test:layout`（浅色/深色/窄窗口）、`test:tarball`、`test:remote`（DeepWiki）、`test:real-sources`（本机真实 Codex / Claude Code 文件）全部通过；桌面实例已 link 安装并完成两轮验收，人工项已确认。CI 基础流水线与端到端作业已接入，`checks` 的 Windows runner 已真机跑绿并改为阻塞；启停后的验证结论已能刷新；密钥已统一写入 DSH 凭证服务，配置只保留引用；远程服务已支持 OAuth 登录（发现、DCR、PKCE、刷新）；删除后清理期的同名重加不再误报重名；页面剩余分支（表单补全变量、重命名引用行、失败后重测）已补齐；来源兼容矩阵用真实 Claude Code / Codex 样本建立；模拟来源功能验收覆盖了本机没装的客户端；桌面人工项整理成清单。下一步是清单里的桌面验收与其余来源的真实文件，见 [后续任务](NEXT_TASKS.md#下一次开发的建议顺序)。
 
 ## 当前版本与状态
 
-- 首个正式版本号统一为 **0.1.0**；OAuth 发布版本为 **0.2.0**（2026-11-19 发布并推送 `v0.2.0`，2026-11-20 收录进插件市场）；开发期间的本地临时版本号不计入正式发布历史。
+- 首个正式版本号统一为 **0.1.0**；OAuth 发布版本为 **0.2.0**（2026-11-19 发布并推送 `v0.2.0`，2026-11-20 收录进插件市场）；DSH 0.3.0 适配版本为 **0.3.0**（2026-12-15）；开发期间的本地临时版本号不计入正式发布历史。
 - 当前交付为 DSH 插件源码、可构建的浏览器模块、本地预览、测试及安装打包流程。
 - 已创建 `v0.1.0` Release 并向插件市场提交收录 PR（awesome-dsh-plugin #16848，等待维护者合并）；尚未发布到 npm（同名包被占位）。Git 提交由本地完成，push 由仓库维护者执行。
 - 功能重点为「已添加」「本地导入」「在线搜索」与远程服务的 OAuth 登录；在线搜索只接官方 MCP Registry，选择后预填编辑页，不静默安装。
 - 桌面 `desktop` profile 已用 link 方式安装：`~/.dsh/profiles/desktop/package.json` 里 `dsh-mcp-hub` 指向本仓库，bundles 也含它；两轮验收见下文。重启恢复、凭证缺失拒绝与官方 Manager 行边界已转成自动化；桌面注入的主题变量、窄窗口观感与凭证缺失时的界面文案已由维护者人工确认。
+
+## 2026-12-15：升级适配 DSH 0.3.0（发布 0.3.0）
+
+运行环境从 DSH `0.2.2-rc.5` 升到 **`0.3.0-rc.2`**，三处官方 API 变更直接影响本插件，本轮完成适配：
+
+- **连接探针**：DSH 0.3.0 移除了 `@deepseek-ai/dsh-mcp-client` 的 `probeServer` 导出，改为宿主服务 `mcpClientHost.probe(config, options)`。`src/host/probe.js` 删掉 `probeServer` import，改从上下文解析 `mcpClientHost` 并调用 `host.probe`；服务缺失时优雅降级（返回 skipped + 可读检查项），不再让插件加载崩溃。返回形状（`ok/serverInfo/toolNames/stage/closeConfirmed/cleanupError`）与旧探针一致，业务逻辑沿用。`src/host/index.js` 注入列表加 `mcpClientHost`。
+- **工具枚举**：`ctx.tools.schemas()`（深拷贝全部可见工具）改为 `ctx.tools.getAll()`（`readonly ToolDefinition[]`）；`src/host/service.js` 的 `toolSchemas()` 改用 `getAll()` 并按工具名去重。
+- **待授权状态**：DSH 0.3.0 新增 `waiting-authorization` 连接状态（OAuth 待授权，带 `reason: missing/expired/binding/rejected/scope`）。host `STATUS_WITH_ERROR` 纳入该状态，验证结算把它与 401/403 一样走「需要认证」分支（已有 OAuth 行不自动停用）；`src/client/App.jsx` 的状态映射、待授权提示、失败重试/过滤同步补上。
+- **版本与依赖**：`package.json` 升 **0.3.0**，`engines.dsh` 与两个 peer 范围升 `>=0.3.0-0 <0.4.0-0`，devDep `dsh-mcp-client` 升 `0.3.0`，`react/react-dom` 对齐宿主冻结模块表 `^18.2.0`。README / README.en / USAGE / NEXT_TASKS 基线同步。
+- **验证**：单测 **164** 项全过（新增待授权结算与去重用例）；`check`、`build` 通过，`lib/client.js` 已重建并随源码提交。`test:e2e`（38 步）在真实 DSH **0.3.0-rc.2** 临时 profile 重跑全绿：stdio 草稿 `/test`（走新 `host.probe`）`ok=true, stage=close, 10 检查`、npx 慢启动连接并注册工具、HTTP 探测/验证、凭证引用探测/保存/轮换、HTTP 401 正确结算「需要认证」、安装/卸载生命周期均通过。**实测确认** `host.probe` 与旧 `probeServer` 一样内部补全 `failOnStartupError/toolLoading/catalogDescriptionMaxLength` 默认值，probe.js 沿用原 config 形状直传即可，无需先 `validate`。
+- **部署**：`npm pack` 出 `dsh-mcp-hub-0.3.0.tgz`（28 个文件，含迁移后的 `probe.js` 与重建的 `lib/client.js`），替换 desktop profile 里被 `incompatible-version` 拒载的旧 0.2.0 tarball；插件行恢复 enabled + active，加载时初始化 `~/.dsh/mcp-hub/desktop/sources.json`。
 
 ## 发布 0.2.0
 

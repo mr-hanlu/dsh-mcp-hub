@@ -19,7 +19,7 @@ function fixture({ status = {state:'connected',toolCount:1}, schemas = [{name:'m
     assert.equal(ns,form.ns);assert.equal(revision,form.revision);writes.push(ops);
     for(const op of ops){const name=op.path[1];if(op.op==='unset')delete form.value.servers[name];else if(op.path.length===2)form.value.servers[name]=op.value;else form.value.servers[name][op.path[2]]=op.value;}
     form.revision++;
-  }},mcpManager:{list:()=>[...Object.keys(form.value.servers).map(name=>({name,status,configured:true})),...extraRows],restart:async()=>{}},tools:{schemas:()=>schemas},credentials:credentialsService};
+  }},mcpManager:{list:()=>[...Object.keys(form.value.servers).map(name=>({name,status,configured:true})),...extraRows],restart:async()=>{}},tools:{getAll:()=>schemas},credentials:credentialsService};
   return {service:new HubService(ctx,{metaPath,waitMs,intervalMs:1,env}),form,writes,store,credentials:credentialsService};
 }
 const body={action:'save',name:'demo',entry:{transport:'streamable-http',url:'https://example.com/mcp',headers:{}},revision:1};
@@ -86,6 +86,17 @@ test('an OAuth row that loses its grant stays enabled and asks for authorization
   await settle();
   const [row]=(await service.list()).servers;
   assert.equal(row.oauth.state,'needs-auth');
+});
+test('a waiting-authorization state settles as an auth failure and keeps the OAuth row enabled',async()=>{
+  const status={state:'waiting-authorization',reason:'expired',lastError:'OAuth token expired'};
+  const {service,form}=fixture({servers:{demo:{...body.entry,enabled:true}},status});
+  service.oauth.demo={ref:'MCPHUB_DEMO_ACCESS_TOKEN',key:'dsh-mcp-hub/oauth-demo',state:'authorized'};
+  const record={name:'demo',state:'verifying',startedAt:Date.now()-10,deadline:Date.now()+5000,expected:form.value.servers.demo};
+  service.statusWatchers.add(record);
+  service.evaluateVerification(record,{runtime:[{name:'demo',configured:true,status}],schemas:[]});
+  assert.equal(record.state,'failed');assert.match(record.detail,/^需要认证/);
+  assert.equal(service.oauth.demo.state,'needs-auth');
+  assert.equal(form.value.servers.demo.enabled,true,'OAuth 待授权不该自动停用');
 });
 test('a 401 seen after a restart marks an OAuth row for authorization again',async()=>{
   const {service}=fixture({servers:{demo:{...body.entry,enabled:true}},status:{state:'failed',reason:'auth',lastError:'Error POSTing to endpoint (HTTP 401): invalid token'}});
@@ -615,6 +626,10 @@ test('the list carries tool summaries while full schemas load on demand', async 
   assert.equal(row.toolCount,1);
   const full=service.toolsFor('demo');
   assert.deepEqual(full.tools[0].schema,{type:'object'});
+});
+test('tool listings dedupe repeated names returned by getAll',async()=>{
+  const {service}=fixture({schemas:[{name:'mcp__demo__read',parameters:{type:'object'}},{name:'mcp__demo__read',parameters:{type:'object'}}]});
+  assert.equal(service.toolsFor('demo').tools.length,1);
 });
 
 test('an existing entry can be re-probed without touching the live instance', async () => {

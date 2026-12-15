@@ -8,20 +8,20 @@
 
 > MCP servers from every AI client, in one DSH page: import, verify, troubleshoot — with secrets kept in the DSH credential service.
 
-[![CI](https://github.com/mr-hanlu/dsh-mcp-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/mr-hanlu/dsh-mcp-hub/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mr-hanlu/dsh-mcp-hub)](https://github.com/mr-hanlu/dsh-mcp-hub/releases) [![DSH](https://img.shields.io/badge/DSH-0.2.x-4f46e5)](https://github.com/deepseek-ai/deepseek-harness) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/mr-hanlu/dsh-mcp-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/mr-hanlu/dsh-mcp-hub/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mr-hanlu/dsh-mcp-hub)](https://github.com/mr-hanlu/dsh-mcp-hub/releases) [![DSH](https://img.shields.io/badge/DSH-0.3.x-4f46e5)](https://github.com/deepseek-ai/deepseek-harness) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ![MCP Hub server list](assets/screenshots/servers.png)
 
 DSH MCP Hub is a settings-page plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). It does not replace the official MCP Manager — it adds a better panel on top of it: real connection state, tool lists and failure reasons for every server, plus one-time import of servers already configured in Claude Code, Codex, Cursor, Windsurf and other clients.
 
-Current version **0.2.x**, built for DSH **0.2.x** (0.2.2+).
+Current version **0.3.x**, built for DSH **0.3.x**.
 
 ## Why it exists
 
 MCP configuration is scattered across a dozen JSON / TOML files. Changing one command means hunting through directories, secrets sit in plain text, and a server that will not connect leaves you reading logs. MCP Hub turns that into three steps:
 
 1. **Import** — discover the configs of known clients on this machine, or paste JSON directly;
-2. **Verify** — handshake and list tools through the official `probeServer`; nothing is saved until it passes;
+2. **Verify** — handshake and list tools through the official `mcpClientHost.probe` service; nothing is saved until it passes;
 3. **Manage** — secrets go to the DSH credential service and the config keeps only a reference; then start, stop, re-check and inspect from the page.
 
 ## Features
@@ -42,7 +42,7 @@ MCP configuration is scattered across a dozen JSON / TOML files. Changing one co
 
 ### Requirements
 
-- DSH **0.2.2 or later** in the 0.2.x line (`engines.dsh` is `>=0.2.2-0 <0.3.0-0`);
+- DSH **0.3.0 or later** (0.3.x only; `engines.dsh` is `>=0.3.0-0 <0.4.0-0`);
 - `stdio` and `streamable-http` transports only; `sse` is not supported.
 
 Installing does not require Node or npm. Those are only needed to build, test or run from source.
@@ -102,7 +102,7 @@ A local directory is a **link install**: after editing code, run `npm run build`
 
 ## Compatibility
 
-- `engines.dsh` in `package.json` (`>=0.2.2-0 <0.3.0-0`) is the only gate; DSH refuses to load the plugin and lists the unmet requirements.
+- `engines.dsh` in `package.json` (`>=0.3.0-0 <0.4.0-0`) is the only gate; DSH refuses to load the plugin and lists the unmet requirements.
 - The official `@deepseek-ai/*` packages are `peerDependencies`; `devDependencies` are for local builds only. A **link install** prefers the repo's dev copies, while tarball and market installs use the host's copies — judge host compatibility with a Release install.
 - If you really need to test outside that range, use the official version exemption (`dsh plugin allow-version`, re-authorise after an upgrade).
 

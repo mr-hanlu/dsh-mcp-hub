@@ -94,7 +94,7 @@ export function apply(ctx, config = {}) {
   // Only the services this plugin cannot work without are hard dependencies.
   // `profileContext` exists only in a profile-launched Host and `configEditor` is an
   // optional editor surface: requiring them would leave every route on a permanent 503.
-  ctx.inject(['settings', 'mcpManager', 'tools'], async child => {
+  ctx.inject(['settings', 'mcpManager', 'tools', 'mcpClientHost'], async child => {
     let profile;
     try { profile = typeof child.get === 'function' ? child.get('profileContext') : undefined; } catch { profile = undefined; }
     if (!profile) ctx.logger?.warn?.('MCP Hub 未找到 profile 上下文，来源记录将不会持久化');

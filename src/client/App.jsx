@@ -8,7 +8,7 @@ import { retryWhileCleaning, takenNames } from '../shared/servers.js';
 import { h, setLocale } from './i18n.js';
 
 const MASK = '••••••••';
-const STATUS = { connected: ['已连接', 'good'], disabled: ['已停用', 'muted'], connecting: ['连接中', 'warn'], reconnecting: ['重连中', 'warn'], 'waiting-credentials': ['缺少凭证', 'warn'], failed: ['连接失败', 'bad'], closed: ['未连接', 'muted'] };
+const STATUS = { connected: ['已连接', 'good'], disabled: ['已停用', 'muted'], connecting: ['连接中', 'warn'], reconnecting: ['重连中', 'warn'], 'waiting-credentials': ['缺少凭证', 'warn'], 'waiting-authorization': ['待授权', 'warn'], failed: ['连接失败', 'bad'], closed: ['未连接', 'muted'] };
 // 官方 reason 是英文枚举，直接展示会让人看不懂。
 const REASON = { 'gave-up': '重连预算已耗尽，工具已撤回', 'reconnect-disabled': '重连已关闭，连接中断后不再恢复', 'unclosed-generation': '上次连接未确认关闭，已阻止替换', load: '启动失败', cleanup: '清理未完成，需要重启 DSH' };
 const MANAGED = { config: null, inherited: '继承配置', plugin: '插件注册', cleanup: '已删除，清理中', broken: '配置异常' };
@@ -98,6 +98,7 @@ function StatusNote({ status = {}, verification }) {
   if (verification?.state === 'failed' && status.state !== 'connected') return <span className="hub-note bad" role="alert">{status.state === 'disabled' ? '上次验证未通过：' : ''}{verification.detail || '连接验证未通过'}</span>;
   if (status.state === 'reconnecting' && status.attempt != null) return <span className="hub-note warn">第 {status.attempt}/{status.maxAttempts ?? '?'} 次重试</span>;
   if (status.state === 'waiting-credentials') return <span className="hub-note warn">缺少 DSH 凭证</span>;
+  if (status.state === 'waiting-authorization') return <span className="hub-note warn">需要 OAuth 授权，请在行内点击「授权」完成登录</span>;
   // 已从配置删除、但进程没退出：官方会保留这行直到宿主重启，必须把原因说清楚，
   // 否则用户只会看到「已删除，清理中」一直转。
   if (status.cleanupError) return <span className="hub-note bad" role="alert">清理未完成：{status.cleanupError}；重启 DSH 后会清除</span>;
@@ -1243,7 +1244,7 @@ export function App({ request = apiRequest, preview = false, locale }) {
   }
   /** One click for "everything failed after a network change": restart each broken server. */
   async function restartFailed() {
-    const targets = servers.filter(server => server.editable && ['failed', 'waiting-credentials', 'reconnecting'].includes(server.status.state)).map(server => server.name);
+    const targets = servers.filter(server => server.editable && ['failed', 'waiting-credentials', 'waiting-authorization', 'reconnecting'].includes(server.status.state)).map(server => server.name);
     if (!targets.length) { notify('没有需要重连的服务', 'muted'); return; }
     setBusy('bulk'); setError('');
     try {
@@ -1271,8 +1272,8 @@ export function App({ request = apiRequest, preview = false, locale }) {
   }
   const servers = data?.servers ?? [];
   const connected = servers.filter(server => server.status.state === 'connected').length;
-  const failures = servers.filter(server => ['failed','waiting-credentials','broken'].includes(server.managed) || ['failed','waiting-credentials'].includes(server.status.state)).length;
-  const visible = servers.filter(server => (server.name + (server.source?.app ?? '')).toLowerCase().includes(query.toLowerCase()) && (filter === 'all' || filter === 'connected' && server.status.state === 'connected' || filter === 'disabled' && server.status.state === 'disabled' || filter === 'failed' && ['failed', 'waiting-credentials'].includes(server.status.state)));
+  const failures = servers.filter(server => ['failed','waiting-credentials','broken'].includes(server.managed) || ['failed','waiting-credentials','waiting-authorization'].includes(server.status.state)).length;
+  const visible = servers.filter(server => (server.name + (server.source?.app ?? '')).toLowerCase().includes(query.toLowerCase()) && (filter === 'all' || filter === 'connected' && server.status.state === 'connected' || filter === 'disabled' && server.status.state === 'disabled' || filter === 'failed' && ['failed', 'waiting-credentials', 'waiting-authorization'].includes(server.status.state)));
   return <main className="mcp-hub" data-preview={preview}>
     <header className="hub-header"><div className="hub-brand"><div className="hub-brand-copy"><div className="hub-brand-title"><h1>MCP Hub</h1><div className="hub-repo-links"><a className="hub-github-link" href="https://github.com/mr-hanlu/dsh-mcp-hub" target="_blank" rel="noopener noreferrer" aria-label="打开 GitHub 项目"><GitHubMark/>GitHub</a></div></div></div></div><div className="hub-header-actions"><button className="hub-button primary" disabled={!data} onClick={() => setDraft({ entry: blank() })}><Icon name="plus" size={15}/>添加 MCP</button></div></header>
     <p className="hub-description">连接、管理你的 MCP 服务，把常用工具带到 DSH。</p>

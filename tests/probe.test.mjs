@@ -11,9 +11,15 @@ test('a successful handshake without confirmed cleanup does not pass',async()=>{
   const result=await testConnection({},'demo',{transport:'streamable-http',url:'https://example.com/mcp'},{probe:async()=>({ok:true,toolNames:[],closeConfirmed:false})});
   assert.equal(result.ok,false);assert.equal(result.checks.at(-1).ok,false);
 });
-test('the official probe rejects an existing executable that is not an MCP server',async()=>{
-  const result=await testConnection({get:()=>undefined},'not-mcp',{transport:'stdio',command:process.execPath,args:['-e','process.exit(0)'],env:{}},{timeoutMs:2000});
+test('a connect-stage failure reported by the host probe is shown as not connected',async()=>{
+  const host={probe:async()=>({ok:false,stage:'connect',message:'not an MCP server',closeConfirmed:true,durationMs:1})};
+  const result=await testConnection({get:name=>name==='mcpClientHost'?host:undefined},'not-mcp',{transport:'stdio',command:process.execPath,args:['-e','process.exit(0)'],env:{}},{timeoutMs:2000});
   assert.equal(result.ok,false);assert.equal(result.connectionOk,false);assert.equal(result.checks.find(check=>check.label==='MCP 连接').ok,false);
+});
+test('a missing mcpClientHost service fails gracefully instead of throwing',async()=>{
+  const result=await testConnection({get:()=>undefined},'demo',{transport:'streamable-http',url:'https://example.com/mcp'},{timeoutMs:2000});
+  assert.equal(result.ok,false);assert.equal(result.connectionOk,false);assert.equal(result.capability,'skipped');
+  assert.match(result.checks.find(check=>check.label==='MCP 连接').detail,/mcpClientHost/);
 });
 test('a tools/list failure still counts as connected and can be added',async()=>{
   const result=await testConnection({},'demo',{transport:'streamable-http',url:'https://example.com/mcp'},{probe:async()=>({ok:false,stage:'list',message:'tools unavailable',toolNames:[],closeConfirmed:true})});
