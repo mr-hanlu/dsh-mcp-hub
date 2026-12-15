@@ -49,6 +49,8 @@ web_modules/
 
 # Optional npm cache directory
 .npm
+.npm-cache/
+.npm-logs/
 
 # Optional eslint cache
 .eslintcache

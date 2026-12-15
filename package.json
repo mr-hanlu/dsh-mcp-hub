@@ -52,7 +52,6 @@
     "smol-toml": "^1.7.0"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-mcp-client": "0.3.0",
     "@deepseek-ai/schemastery": "^3.19.0",
     "esbuild": "^0.25.0",
     "puppeteer-core": "^24.43.1",
